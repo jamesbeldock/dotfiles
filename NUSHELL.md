@@ -5,22 +5,34 @@ performed on 2026-05-22 against the workstation set.
 
 ## Layout
 
-The `nushell` stow package mirrors the macOS default config location so
+The `nushell` stow package uses the XDG config location so
 `stow nushell` produces:
 
 ```
-~/Library/Application Support/nushell/config.nu  ->  nushell/Library/Application Support/nushell/config.nu
-~/Library/Application Support/nushell/env.nu     ->  nushell/Library/Application Support/nushell/env.nu
+~/.config/nushell/config.nu  ->  nushell/dot-config/nushell/config.nu
+~/.config/nushell/env.nu     ->  nushell/dot-config/nushell/env.nu
 ```
 
-`history.txt` and `vendor/autoload/` stay as real, machine-local files in
-`~/Library/Application Support/nushell/` — only the two config files are
-managed.
+This is nushell's native location on Linux, so the package is portable
+as written. macOS defaults to `~/Library/Application Support/nushell`
+instead, so `XDG_CONFIG_HOME` must point at `~/.config` for nushell to
+resolve there. Nushell reads that variable *before* loading any config
+file, so it cannot be set from `env.nu` — it has to come from the parent
+process. Two places cover it:
 
-The package is macOS-only as written. On Linux, nushell looks at
-`~/.config/nushell/` instead; if the package is needed on a Linux host
-later, add a parallel `dot-config/nushell/` tree or set
-`$XDG_CONFIG_HOME` so nushell resolves to the same path.
+- `tmux/.tmux.conf` sets it in `default-command`, which runs through
+  `/bin/sh -c` and therefore expands `$HOME`. (`set-environment` does
+  **not** expand `$HOME` or `~`, so it would need a hardcoded path.)
+- `zsh/.zshenv` exports it as a backstop for `nu` launched outside tmux.
+
+`vendor/autoload/` is *data*, not config: it lives under `$nu.data-dir`,
+which follows `XDG_DATA_HOME` and is untouched by the above. It stays as
+real, machine-local files in `~/Library/Application Support/nushell/`.
+
+`history.txt` is the exception — `$nu.history-path` is derived from the
+*config* dir, so it now lands in `nushell/dot-config/nushell/` (i.e.
+inside this repo). It is gitignored rather than committed; it is
+machine-local state, not configuration.
 
 ## Wiring
 
@@ -91,10 +103,8 @@ Sourced from `zsh/.zshrc`, `basic/dot-aliases`, `basic/dot-exports`, and
   callers expecting BSD/GNU `diff` semantics
 
 ### Borderline cases that *were* carried (with caveats)
-- **Auto-tmux exec** — kept, mirrors zsh. Note that tmux's default shell
-  is still zsh, so panes opened inside tmux will be zsh sourcing
-  `.zshrc`. If you want nu inside tmux, that's a tmux config change
-  (`set-option -g default-command 'nu'`).
+- **Auto-tmux exec** — kept, mirrors zsh. tmux now launches nu directly
+  via `default-command`, so panes are nu rather than zsh.
 - **`fastfetch` on startup** — kept. Adds visible output to every
   interactive nu start; harmless because of the `$nu.is-interactive`
   guard.

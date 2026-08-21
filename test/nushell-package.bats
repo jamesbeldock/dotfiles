@@ -6,7 +6,7 @@
 
 setup() {
     load test_helper
-    NUSHELL_DIR="${PROJECT_ROOT}/nushell/Library/Application Support/nushell"
+    NUSHELL_DIR="${PROJECT_ROOT}/nushell/dot-config/nushell"
     ENV_NU="${NUSHELL_DIR}/env.nu"
     CONFIG_NU="${NUSHELL_DIR}/config.nu"
 }

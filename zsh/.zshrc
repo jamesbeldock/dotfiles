@@ -76,3 +76,8 @@ eval "$(starship init zsh)"
 
 fastfetch
 export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
+
+# Added by Antigravity IDE
+export PATH="/Users/j/.antigravity-ide/antigravity-ide/bin:$PATH"
+
+export PATH="/Users/j/.local/bin:$PATH" # added by muse installer
