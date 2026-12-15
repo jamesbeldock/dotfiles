@@ -1,6 +1,7 @@
 # use homebrew if it is installed
-if command -v brew &> /dev/null; then
-  export PATH="/opt/homebrew/bin:opt/homebrew/sbin:$PATH" # use homebrew-installed binaries first
+# (check the path directly: non-login shells, e.g. tmux panes, don't get /opt/homebrew/bin from path_helper)
+if [[ -x /opt/homebrew/bin/brew ]]; then
+  export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH" # use homebrew-installed binaries first
   export HOMEBREW_NO_ENV_HINTS=1
   export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
   export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
