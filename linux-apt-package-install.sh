@@ -89,6 +89,18 @@ execute_install() {
     else
         curl -sS https://starship.rs/install.sh | $SUDO sh -s -- -y
     fi
+    # Ghostty sends TERM=xterm-ghostty, which stock Ubuntu terminfo lacks;
+    # tmux then dies on login and takes the session with it. Install an
+    # entry cloned from xterm-256color if the host doesn't know it.
+    if ! infocmp xterm-ghostty >/dev/null 2>&1; then
+        echo "Installing xterm-ghostty terminfo entry..."
+        mkdir -p "$HOME/.terminfo"
+        infocmp xterm-256color \
+            | sed 's/^xterm-256color|xterm with 256 colors,/xterm-ghostty|Ghostty terminal emulator,/' \
+            > /tmp/xterm-ghostty.ti
+        tic -o "$HOME/.terminfo" /tmp/xterm-ghostty.ti
+    fi
+
     # Remove outdated versions from the cellar.
     $SUDO apt-get autoremove -y
 }

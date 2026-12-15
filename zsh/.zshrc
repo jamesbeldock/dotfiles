@@ -7,8 +7,16 @@ if [[ -x /opt/homebrew/bin/brew ]]; then
   export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
 fi
 
-# start in tmux if it's installed, in interactive terminal, and not already inside tmux
+# Start in tmux if it's installed, in an interactive terminal, and not
+# already inside tmux. Guard the exec: if this host has no terminfo entry
+# for $TERM (e.g. xterm-ghostty on a fresh Linux box), tmux dies instantly
+# and takes the login session with it. Fall back to xterm-256color, which
+# every host knows, rather than bricking the login.
 if command -v tmux &> /dev/null && [ -n "$PS1" ] && [[ ! "$TERM" =~ screen ]] && [[ ! "$TERM" =~ tmux ]] && [ -z "$TMUX" ]; then
+  if ! infocmp "$TERM" &> /dev/null; then
+    echo "No terminfo for TERM=$TERM on this host; falling back to xterm-256color." >&2
+    export TERM=xterm-256color
+  fi
   exec tmux
 fi
 
