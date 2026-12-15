@@ -79,8 +79,16 @@ execute_install() {
         fi
     done
 
-    # install or update starship
-    curl -sS https://starship.rs/install.sh | sh
+    # Install starship. Run the installer as root: as a normal user it
+    # escalates with sudo -v, which demands a password even on a
+    # NOPASSWD account (a NOPASSWD command creates no credential
+    # timestamp for -v to validate), so it stalls on passwordless hosts.
+    # -y skips the confirmation prompt; skip entirely if already present.
+    if command -v starship >/dev/null 2>&1; then
+        echo "starship is already installed."
+    else
+        curl -sS https://starship.rs/install.sh | $SUDO sh -s -- -y
+    fi
     # Remove outdated versions from the cellar.
     $SUDO apt-get autoremove -y
 }
