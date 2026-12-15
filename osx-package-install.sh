@@ -2,6 +2,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/tools/discover_sets.sh"
+source "$SCRIPT_DIR/tools/brew_env.sh"
 # Install GNU core utilities (those that come with macOS are outdated).
 # Don't forget to add `$(brew --prefix coreutils)/libexec/gnubin` to `$PATH`.
 GNU_CORE_UTILS=(
@@ -116,10 +117,20 @@ CASK_APPS=(
 )
 
 # ensure_brew: checks for brew, installs if missing, runs update/upgrade.
+# Sets BREW_PREFIX. Returns 1 if brew cannot be made usable, because every
+# caller below builds paths from BREW_PREFIX — an empty one turns
+# "${BREW_PREFIX}/bin/sha256sum" into "/bin/sha256sum".
 ensure_brew() {
 	if ! command -v brew &>/dev/null; then
 		echo "Homebrew is not installed. Installing Homebrew..."
 		/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+		brew_shellenv
+	fi
+
+	if ! command -v brew &>/dev/null; then
+		echo "Homebrew is still not on PATH after installing it." >&2
+		echo 'Open a new terminal, or run: eval "$(/opt/homebrew/bin/brew shellenv)"' >&2
+		return 1
 	fi
 
 	# Make sure we're using the latest Homebrew.
@@ -130,11 +141,21 @@ ensure_brew() {
 
 	# Save Homebrew's installed location.
 	BREW_PREFIX=$(brew --prefix)
+	if [ -z "$BREW_PREFIX" ]; then
+		echo "Could not determine the Homebrew prefix (brew --prefix returned nothing)." >&2
+		return 1
+	fi
+	return 0
 }
 
 # parse_args: sets MODE, FORMULAE_TO_INSTALL, CASKS_TO_INSTALL from YAML config.
 # Returns 0 on success, 1 for help/list, 2 for invalid arg, 3 for platform skip.
 parse_args() {
+	# Runnable on its own (README: "bash osx-package-install.sh server"), so it
+	# checks the config tooling's dependencies for itself rather than relying on
+	# bootstrap.sh having done it.
+	require_python_deps || return 2
+
 	if [ "$1" = "--list" ]; then
 		discover_sets "$SCRIPT_DIR" || return 2
 		echo "Available sets: ${AVAILABLE_SETS[*]}"
@@ -156,8 +177,10 @@ parse_args() {
 		return 2
 	fi
 
-	# Check if this set supports macOS
-	check_set_platform "$SCRIPT_DIR" "$1" "macos"
+	# Check if this set supports macOS. A failed check is not the same as "no
+	# macos section" -- treating it as one would return 3, which main reads as
+	# "nothing to do here" and exits 0 on.
+	check_set_platform "$SCRIPT_DIR" "$1" "macos" || return 2
 	if [ "$HAS_PLATFORM" != "true" ]; then
 		echo "Set '$1' is not applicable on macOS (no macos configuration). Skipping."
 		return 3
@@ -169,8 +192,10 @@ parse_args() {
 	fi
 
 	MODE="$1"
-	eval "$(python3 "$SCRIPT_DIR/tools/load_config.py" --set "$MODE" --platform macos --type formulae)"
-	eval "$(python3 "$SCRIPT_DIR/tools/load_config.py" --set "$MODE" --platform macos --type casks)"
+	load_config_array "$SCRIPT_DIR" FORMULAE_TO_INSTALL \
+		--set "$MODE" --platform macos --type formulae || return 2
+	load_config_array "$SCRIPT_DIR" CASKS_TO_INSTALL \
+		--set "$MODE" --platform macos --type casks || return 2
 	return 0
 }
 
@@ -194,8 +219,9 @@ done
 		fi
 	done
 
-	# Create symlink for sha256sum
-	if [ ! -L "${BREW_PREFIX}/bin/sha256sum" ]; then
+	# Create symlink for sha256sum. Guarded on the source existing: coreutils
+	# may not be in this set, and a missing one used to aim the symlink at /bin.
+	if [ -x "${BREW_PREFIX}/bin/gsha256sum" ] && [ ! -L "${BREW_PREFIX}/bin/sha256sum" ]; then
 		ln -s "${BREW_PREFIX}/bin/gsha256sum" "${BREW_PREFIX}/bin/sha256sum"
 	fi
 
@@ -217,7 +243,7 @@ main() {
 	if [ $rc -eq 1 ]; then exit 0; fi
 	if [ $rc -eq 2 ]; then exit 1; fi
 	if [ $rc -eq 3 ]; then exit 0; fi
-	ensure_brew
+	ensure_brew || exit 1
 	execute_install
 }
 

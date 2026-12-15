@@ -1,11 +1,22 @@
 """Shared fixtures for Playwright UI tests."""
 import multiprocessing
+import os
+import shutil
 import socket
 import time
+from pathlib import Path
 
 import pytest
 import uvicorn
 from playwright.sync_api import sync_playwright
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+# Deliberately obvious in a directory listing, in case a run is ever killed
+# between the mkdir and the teardown. Must start with an alphanumeric to
+# satisfy validate_name: the sidebar lists a package the API then refuses to
+# read or write, which shows up as a silently empty file table.
+SCRATCH_PACKAGE = "ui-scratch-pkg"
 
 
 def _find_free_port():
@@ -49,12 +60,37 @@ def server_url():
 
 @pytest.fixture(scope="session")
 def browser():
-    """Launch a headless Chromium browser for the test session."""
+    """Launch a headless Chromium browser for the test session.
+
+    Set SKIP_UI_TESTS=1 to skip the whole suite where Chromium cannot start —
+    a restricted Mach bootstrap namespace, for instance, fails with
+    "bootstrap_check_in ...: Permission denied" before any test runs.
+    """
+    if os.environ.get("SKIP_UI_TESTS"):
+        pytest.skip("SKIP_UI_TESTS is set")
+
     pw = sync_playwright().start()
     b = pw.chromium.launch(headless=True)
     yield b
     b.close()
     pw.stop()
+
+
+@pytest.fixture
+def scratch_package():
+    """A throwaway stow package for tests that create or delete files.
+
+    Made on disk rather than through the UI's "+ New" button, which would also
+    write the package name into config/packages.yaml — no test should edit real
+    config. Torn down even when the test fails, so a leftover file can never end
+    up in a real package for `stow` to link into $HOME.
+    """
+    pkg_dir = PROJECT_ROOT / SCRATCH_PACKAGE
+    pkg_dir.mkdir(exist_ok=True)
+    try:
+        yield SCRATCH_PACKAGE
+    finally:
+        shutil.rmtree(pkg_dir, ignore_errors=True)
 
 
 @pytest.fixture
