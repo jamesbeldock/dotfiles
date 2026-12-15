@@ -31,4 +31,21 @@ quit-after-last-window-closed = true
 window-new-tab-position = end
 window-save-state = never
 
+# 1. Bind a global hotkey to toggle the pull-down terminal from anywhere
+# You can use any key combination (e.g., F12, ctrl+grave_accent, or cmd+grave_accent)
+keybind = global:cmd+grave_accent=toggle_quick_terminal
+
+# 2. Position the terminal at the top edge of your screen
+quick-terminal-position = top
+
+# 3. Choose the default size of the drop-down (accepts percentages or pixels)
+# A single value (e.g., "40%") sets the vertical height
+quick-terminal-size = 40%
+
+# 4. Choose which screen it displays on (options: main, mouse, primary)
+quick-terminal-screen = mouse
+
+# 5. (Optional macOS setting) Determine how it behaves across virtual spaces
+# "move" ensures it follows you to whichever workspace/desktop you switch to
+quick-terminal-space-behavior = move
 
